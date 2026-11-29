@@ -1,4 +1,4 @@
-const CACHE_NAME = "taskring-shell-20261126-live-sync-status";
+const CACHE_NAME = "taskring-shell-20261129-reserve-daily-bulk";
 const APP_SHELL = [
   "./",
   "./index.html",

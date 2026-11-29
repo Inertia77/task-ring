@@ -571,7 +571,10 @@
     const meter=isHub?'<div class="gameQuestTopMeter gqOpsMeter" id="gameQuestTopMeter" aria-label="限时周期任务态势">'+(window.TaskRingGameOpsCloud?.summaryHtml?.()||'<span class="gqOpsMeterPending">正在读取任务…</span>')+'</div>':isReserve()?'<div class="gameQuestTopMeter gqDualMeter gqReserveMeter" role="group" aria-label="余力任务完成度"><div class="gqMeterItem isAll"><span class="gameQuestMiniRing" style="--p:'+stats.pct+'%"><i>'+stats.pct+'%</i></span><span class="gqMeterCopy"><small>余力完成度</small><b>'+stats.done+'/'+stats.total+'</b></span></div></div>':'<div class="gameQuestTopMeter gqDualMeter" role="group" aria-label="'+meta.label+'任务完成度；必做仅统计 S级，全部包含 A级"><div class="gqMeterItem isRequired" title="S级 必做完成度'+(board==="weekly"?'，含等待分类':'')+'"><span class="gameQuestMiniRing" style="--p:'+stats.pct+'%"><i>'+stats.pct+'%</i></span><span class="gqMeterCopy"><small>必做完成度</small><b>'+stats.done+'/'+stats.total+'</b></span></div><div class="gqMeterItem isAll" title="全部游戏的任务完成度（S/A 均含，含可选）"><span class="gameQuestMiniRing" style="--p:'+stats.allPct+'%"><i>'+stats.allPct+'%</i></span><span class="gqMeterCopy"><small>全部完成度</small><b>'+stats.allDone+'/'+stats.allTotal+'</b></span></div></div>';
     const top='<div class="gameQuestTopBar gqV6Top"><div class="gameQuestTopTitle"><span>GAME QUEST / DAILY OPS</span><strong class="trTitleWithIcon">'+taskUiIcon("gamepad-2")+'游戏作战区</strong><em>TaskRing 统一管理日常、周常与限时・周期任务；版本 / 前瞻 / 卡池排期由 Calendar 独立维护。</em></div><div class="gameQuestHeroSide">'+meter+'<button type="button" class="gameQuestTopTimer '+(gqActive?"active":"")+'" data-timer-start-gamequest="1" data-cycle="'+esc(cycleYmd)+'"><span class="gameCommandIcon">'+taskUiIcon(gqActive&&active.paused?"pause-circle":"timer")+'</span><span class="gameCommandCopy"><small>TIMER</small><b '+(gqActive?'data-live-timer="1"':"")+'>'+(gqActive?fmtTimer(activeTimerElapsedSeconds(active)):"开始计时")+'</b><em>'+(gqActive?(active.paused?"已暂停":"游戏计时中"):"整体计时")+'</em></span></button><button type="button" class="gameCommandBtn gameQuestTopManual" data-manual-time-entry="gamequest"><span class="gameCommandIcon">'+taskUiIcon("plus")+'</span><span class="gameCommandCopy"><small>MANUAL</small><b>补记</b><em>游戏时间</em></span></button><button type="button" class="gameCommandBtn gameQuestEditQuick" data-open-game-editor><span class="gameCommandIcon">'+taskUiIcon("pencil")+'</span><span class="gameCommandCopy"><small>QUEST</small><b>编辑任务</b><em>日常 / 周常</em></span></button></div></div>';
     const dailyAllDone=board==="daily"&&stats.total>0&&stats.done>=stats.total;
-    const boardAction=isReserve()?'<strong title="余力完成数">余力 '+stats.done+'/'+stats.total+'</strong>':board==="daily"?'<div class="gqV6BoardActions"><strong title="S级 必做完成数">必做 '+stats.done+'/'+stats.total+'</strong><button type="button" class="gqV6CompleteAll '+(dailyAllDone?"done":"")+'" data-gqv6-complete-daily="1" '+((stats.total===0||dailyAllDone)?"disabled":"")+'><span aria-hidden="true">✓</span><b>'+(dailyAllDone?"必做已完成":"一键完成必做")+'</b></button></div>':'<strong title="S级 必做完成数">必做 '+stats.done+'/'+stats.total+'</strong>';
+    const reserveRegular=board==="daily"&&isReserve()?entries.flatMap(entry=>entry.tasks.filter(t=>dailyLane(t)==="must").map(task=>({gid:entry.game.id,task}))):[];
+    const reserveRegularDone=reserveRegular.length>0&&reserveRegular.every(({gid,task})=>taskDone("daily",gid,task));
+    const reserveAction=board==="daily"?'<div class="gqV6BoardActions"><strong title="余力完成数（含可选）">余力 '+stats.done+'/'+stats.total+'</strong><button type="button" class="gqV6CompleteAll '+(reserveRegularDone?"done":"")+'" data-gqv6-complete-reserve-daily="1" '+((!reserveRegular.length||reserveRegularDone)?"disabled":"")+'><span aria-hidden="true">✓</span><b>'+(reserveRegularDone?"常规已完成":"一键完成常规")+'</b></button></div>':'<strong title="余力完成数">余力 '+stats.done+'/'+stats.total+'</strong>';
+    const boardAction=isReserve()?reserveAction:board==="daily"?'<div class="gqV6BoardActions"><strong title="S级 必做完成数">必做 '+stats.done+'/'+stats.total+'</strong><button type="button" class="gqV6CompleteAll '+(dailyAllDone?"done":"")+'" data-gqv6-complete-daily="1" '+((stats.total===0||dailyAllDone)?"disabled":"")+'><span aria-hidden="true">✓</span><b>'+(dailyAllDone?"必做已完成":"一键完成必做")+'</b></button></div>':'<strong title="S级 必做完成数">必做 '+stats.done+'/'+stats.total+'</strong>';
     const gate=pendingCore();
     // The policy explanation is optional context, not a blocking action or a task lock.
     // Keep the full rule one tap away instead of pushing all game tasks below the fold.
@@ -608,9 +611,10 @@
     renderAll();
   }
 
-  function completeDailyBoard(el){
+  function completeDailyBoard(el,reserve=false){
     let changed=0,total=0;
-    entriesFor("daily").filter(function(entry){return tierOf(entry.game)!==2}).forEach(function(entry){
+    if(currentBoard()!=="daily"||activeScope!==(reserve?"reserve":"core"))return {changed,total};
+    entriesFor("daily").filter(function(entry){return reserve?tierOf(entry.game)===2:tierOf(entry.game)!==2}).forEach(function(entry){
       entry.tasks.filter(function(t){return dailyLane(t)==="must"}).forEach(function(task){
         total++;
         if(taskDone("daily",entry.game.id,task))return;
@@ -619,7 +623,7 @@
       });
     });
     if(changed&&el&&typeof playCompletionEffect==="function"){
-      playCompletionEffect({level:"parent",category:"gamecreate",anchor:el,title:"今日游戏必做已完成",eventId:"gqv6-daily-all:"+operationalDate()+":"+Date.now()});
+      playCompletionEffect({level:"parent",category:"gamecreate",anchor:el,title:reserve?"今日A级常规已完成":"今日游戏必做已完成",eventId:"gqv6-daily-all:"+(reserve?"reserve:":"")+operationalDate()+":"+Date.now()});
     }
     renderAll();
     return {changed:changed,total:total};
@@ -772,10 +776,10 @@
       if(selected)selected.focus({preventScroll:true});
       return;
     }
-    const completeAll=e.target.closest&&e.target.closest("[data-gqv6-complete-daily]");
+    const completeAll=e.target.closest&&e.target.closest("[data-gqv6-complete-daily],[data-gqv6-complete-reserve-daily]");
     if(completeAll){
       e.preventDefault();e.stopImmediatePropagation();
-      completeDailyBoard(completeAll);
+      if(!completeAll.disabled)completeDailyBoard(completeAll,completeAll.hasAttribute("data-gqv6-complete-reserve-daily"));
       return;
     }
     const taskBtn=e.target.closest&&e.target.closest("[data-gqv5-task]");

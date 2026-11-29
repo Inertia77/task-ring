@@ -26,6 +26,7 @@ test('A级 optional tasks stay interactive when S级 are incomplete',async({page
   await expect(page.locator('[data-gqv6-scope="reserve"]')).toHaveAttribute('aria-pressed','true');
   await expect(page.locator('[data-gqv5-task][data-game="zzz"]')).toHaveCount(0);
   await expect(page.locator('[data-gqv6-complete-daily]')).toHaveCount(0);
+  await expect(page.locator('[data-gqv6-complete-reserve-daily]')).toBeEnabled();
   const optional=page.locator('[data-gqv5-task][data-game="endfield"]').first();
   await expect(optional).toBeEnabled();
   await page.locator('[data-gqv6-expand-all][data-board="daily"][data-lane="must"]').click();
@@ -93,3 +94,44 @@ test('desktop keeps both scope entries visible but renders only the selected sco
 test('B scope exposes only live operations',async({page})=>{await boot(page);await view(page,'game');await page.evaluate(()=>{const P=window.TaskRingGamePlayPolicy;P.setOwner('b-fixture');P.setRows([{game_key:'zzz',game_name:'绝区零',play_tier:1,sort_order:1},{game_key:'endfield',game_name:'终末地',play_tier:3,sort_order:2}], 'b-fixture')});await page.locator('[data-gqv6-scope="interest"]').click();await expect(page.locator('[data-gqv6-board="daily"]')).toHaveCount(0);await expect(page.locator('[data-gqv6-board="weekly"]')).toHaveCount(0);await expect(page.locator('[data-gqv6-board="hub"]')).toHaveClass(/active/);await expect(page.locator('[data-gqv5-task][data-game="endfield"]')).toHaveCount(0);});
 
 test('D is preview-only and F does not enter the active task board',async({page})=>{await boot(page);await view(page,'game');await page.evaluate(()=>{const P=window.TaskRingGamePlayPolicy;P.setOwner('preview-fixture');P.setRows([{game_key:'zzz',game_name:'绝区零',play_tier:1,sort_order:1},{game_key:'ananta',game_name:'无限大',play_tier:4,sort_order:2},{game_key:'endfield',game_name:'终末地',play_tier:5,sort_order:3}], 'preview-fixture')});await expect(page.locator('[data-gqv5-task][data-game="endfield"]')).toHaveCount(0);await page.locator('[data-gqv6-scope="preview"]').click();await expect(page.locator('[data-gqv6-board="daily"]')).toHaveCount(0);await expect(page.locator('[data-gqv6-board="weekly"]')).toHaveCount(0);await expect(page.locator('[data-gqv6-board="hub"]')).toHaveClass(/active/);await expect(page.locator('.gqV6Untracked')).toContainText('无限大');await expect(page.locator('.gqV6Untracked')).not.toContainText('终末地');});
+
+
+test('A级 one-click completes only active daily regular tasks across games',async({page})=>{
+  await page.setViewportSize({width:390,height:844});
+  await boot(page);await view(page,'game');
+  await page.evaluate(()=>{
+    const P=window.TaskRingGamePlayPolicy,uid='reserve-bulk-fixture';
+    P.setOwner(uid);
+    P.setRows([
+      {game_key:'zzz',play_tier:1,sort_order:1},
+      {game_key:'hsr',play_tier:2,sort_order:2},
+      {game_key:'endfield',play_tier:2,sort_order:3}
+    ],uid);
+    renderAll(['game']);
+  });
+  await page.locator('[data-gqv6-scope="reserve"]').click();
+  const bulk=page.locator('[data-gqv6-complete-reserve-daily]');
+  const regular=page.locator('#gqv6-lane-panel-daily-must [data-gqv5-task]');
+  const optional=page.locator('#gqv6-lane-panel-daily-optional [data-gqv5-task]');
+  await expect(bulk).toHaveText(/一键完成常规/);
+  expect(await regular.count()).toBeGreaterThan(1);
+  expect(await optional.count()).toBeGreaterThan(0);
+  await bulk.click();
+  await expect(page.locator('#gqv6-lane-panel-daily-must [data-gqv5-task][aria-pressed="false"]')).toHaveCount(0);
+  await expect(page.locator('#gqv6-lane-panel-daily-optional [data-gqv5-task][aria-pressed="true"]')).toHaveCount(0);
+  await expect(bulk).toHaveText(/常规已完成/);
+  await expect(bulk).toBeDisabled();
+  await page.locator('[data-gqv6-expand-all][data-board="daily"][data-lane="must"]').click();
+  await regular.first().click();
+  await expect(bulk).toBeEnabled();
+  await bulk.click();
+  await expect(bulk).toBeDisabled();
+  const dims=await page.evaluate(()=>({doc:document.documentElement.scrollWidth,view:window.innerWidth}));
+  expect(dims.doc).toBeLessThanOrEqual(dims.view+1);
+  await page.locator('[data-gqv6-board="weekly"]').click();
+  await expect(bulk).toHaveCount(0);
+  await expect(page.locator('[data-gqv5-task][aria-pressed="true"]')).toHaveCount(0);
+  await page.locator('[data-gqv6-scope="core"]').click();
+  await expect(page.locator('[data-gqv5-task][data-game="zzz"][aria-pressed="true"]')).toHaveCount(0);
+  await expect(page.locator('[data-gqv6-complete-daily]')).toBeEnabled();
+});
