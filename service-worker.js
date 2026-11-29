@@ -1,4 +1,4 @@
-const CACHE_NAME = "taskring-shell-20261129-reserve-daily-bulk";
+const CACHE_NAME = "taskring-shell-20261129-reserve-regular-meter";
 const APP_SHELL = [
   "./",
   "./index.html",

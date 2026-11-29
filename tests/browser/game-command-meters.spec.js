@@ -41,7 +41,9 @@ test('daily and weekly required meters exclude A级 while all meters include it'
   const t3=page.locator('#gqv6-lane-panel-daily-optional [data-gqv5-task][data-board="daily"][data-game="endfield"]').first();
   await expect(t3).toBeEnabled();
   await t3.click();
-  await expect(page.locator('.gqReserveMeter .gqMeterItem b')).toHaveText('1/2');
+  await expect(page.locator('.gqReserveMeter .gqMeterItem.isAll b')).toHaveText('1/2');
+  await expect(page.locator('.gqReserveMeter .gqMeterItem.isRegular b')).toHaveText('0/1');
+  await expect(page.locator('.gqReserveMeter .gqMeterItem.isRegular .gameQuestMiniRing i')).toHaveText('0%');
   await expect(required).toHaveCount(0);
   await page.locator('[data-gqv6-scope="core"]').click();
   await expect(page.locator('[data-gqv6-lane="optional"][data-board="daily"]')).toHaveAttribute('aria-selected','true');
