@@ -1368,8 +1368,6 @@ body.nx .gameQuestV6 .gqScopeBtn.reserve.urgent {border-color:#d4ad52;box-shadow
 body.nx .gameQuestV6 .gqScopeBtn.reserve.active {background:#6a5126;border-color:#6a5126;color:#fff8e5}
 body.nx .gameQuestV6 .gqScopeBtn:focus-visible {outline:2px solid #267a9a;outline-offset:2px}
 body.nx .gameQuestV6 .gqScopeHint {grid-column:1/-1;margin:0;padding:0 2px;color:#506578;font-size:11px;line-height:1.45}
-body.nx .gameQuestV6 .gqV6Top .gameQuestTopMeter.gqReserveMeter:not(.gqReserveDailyMeter) {grid-template-columns:minmax(0,1fr)}
-body.nx .gameQuestV6 .gqReserveMeter:not(.gqReserveDailyMeter) .gqMeterItem {border:0;justify-content:center}
 @media(max-width:700px){
   body.nx .gameQuestV6 .gqScopeNav {gap:4px 6px}
   body.nx .gameQuestV6 .gqScopeBtn {min-height:55px;padding:7px 9px;border-radius:8px}

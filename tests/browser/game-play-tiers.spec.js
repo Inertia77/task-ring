@@ -139,9 +139,22 @@ test('A级 one-click completes only active daily regular tasks across games',asy
   expect(dims.doc).toBeLessThanOrEqual(dims.view+1);
   await page.locator('[data-gqv6-board="weekly"]').click();
   await expect(bulk).toHaveCount(0);
-  await expect(regularMeter).toHaveCount(0);
-  await expect(allMeter).toBeVisible();
+  await expect(regularMeter.locator('b')).toHaveText('0/6');
+  await expect(allMeter.locator('b')).toHaveText('0/8');
   await expect(page.locator('[data-gqv5-task][aria-pressed="true"]')).toHaveCount(0);
+  // Waiting tasks count as regular, whereas optional tasks affect only the all meter.
+  for(const lane of ['sprint','steady','wait','optional']){
+    await page.locator('[data-gqv6-lane="'+lane+'"][data-board="weekly"]').click();
+    await page.locator('#gqv6-lane-panel-weekly-'+lane+' [data-gqv5-task]').first().click();
+  }
+  await expect(regularMeter.locator('b')).toHaveText('3/6');
+  await expect(regularMeter.locator('i')).toHaveText('50%');
+  await expect(allMeter.locator('b')).toHaveText('4/8');
+  await page.locator('#gqv6-lane-panel-weekly-optional [data-gqv5-task]').first().click();
+  await expect(regularMeter.locator('b')).toHaveText('3/6');
+  await expect(allMeter.locator('b')).toHaveText('3/8');
+  const weeklyDims=await page.evaluate(()=>({doc:document.documentElement.scrollWidth,view:window.innerWidth}));
+  expect(weeklyDims.doc).toBeLessThanOrEqual(weeklyDims.view+1);
   await page.locator('[data-gqv6-scope="core"]').click();
   await expect(page.locator('[data-gqv5-task][data-game="zzz"][aria-pressed="true"]')).toHaveCount(0);
   await expect(page.locator('[data-gqv6-complete-daily]')).toBeEnabled();
