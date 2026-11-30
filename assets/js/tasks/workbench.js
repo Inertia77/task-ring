@@ -200,7 +200,7 @@
       const weekly=item.group.endsWith("周常");
       return '<h3 class="wb-form-section">01 / 任务基本信息</h3>'+
         '<div class="wb-wide">'+field("title","任务名称",v.title,"text",'required maxlength="220"')+'</div>'+
-        (weekly?select("weekly_lane","周常优先级",v.weekly_lane||"steady",[["sprint","优先处理"],["steady","正常周常"],["wait","等待条件"],["optional","有余力"]]):
+        (weekly?select("weekly_lane","周常分类",v.weekly_lane||"steady",[["sprint","速攻"],["steady","中速"],["wait","等待"],["optional","可选"]]):
           select("daily_lane","日常优先级",v.daily_lane||"must",[["must","必须完成"],["optional","有余力"]]))+
         check("enabled","启用此任务",v.enabled!==false)+
         '<h3 class="wb-form-section">02 / 条件与说明</h3>'+
@@ -352,7 +352,7 @@
       const renderPriorityRows=(board,items)=>{
         const priorities=board==="daily"?
           [["must","必须完成"],["optional","有余力"]]:
-          [["sprint","优先处理"],["steady","正常周常"],["wait","等待条件"],["optional","有余力"]];
+          [["sprint","速攻"],["steady","中速"],["wait","等待"],["optional","可选"]];
         const field=board==="daily"?"daily_lane":"weekly_lane";
         const normalized=v=>v|| (board==="daily"?"must":"steady");
         const categories=[...priorities];
