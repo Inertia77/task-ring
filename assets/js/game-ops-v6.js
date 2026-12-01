@@ -14,6 +14,12 @@
   const VIEW_ORDER=["daily","weekly","hub"];
   // UI scope only. Task identity, completion keys and compulsory accounting stay unchanged.
   let activeScope="core";
+  let mobileOverview=false;
+  const mobileReading=new Map();
+  const mobileGameKey=()=>"taskring_gamequest_mobile_game_v2_"+activeScope;
+  const mobileGame=()=>localStorage.getItem(mobileGameKey())||"";
+  const setMobileGame=gid=>localStorage.setItem(mobileGameKey(),gid);
+  const isNarrow=()=>window.matchMedia?.("(max-width: 700px)")?.matches===true;
   const scopeScroll={core:{board:0,lanes:{}},reserve:{board:0,lanes:{}},interest:{board:0,lanes:{}},preview:{board:0,lanes:{}}};
   const isReserve=()=>activeScope==="reserve";
   const isPreview=()=>activeScope==="preview";
@@ -291,8 +297,12 @@
     // A first interaction pins this lane's visible game. Completing its last
     // task must not unexpectedly switch the mobile reader to the next game.
     const lane=board==="daily"?dailyLane(task):weeklyLane(task);
-    const focusKey=MOBILE_FOCUS_PREFIX+board+"_"+lane;
-    if(!localStorage.getItem(focusKey))localStorage.setItem(focusKey,gid);
+    // Completion can be invoked from the command center as well as this board.
+    // Derive the scope from the actual game, not the currently displayed scope.
+    const game=sortedGames(gameQuestConfig).find(g=>g.id===gid);
+    const focusKey=MOBILE_FOCUS_PREFIX+board+"_"+lane+(tierOf(game||{id:gid})===2?"_reserve":"");
+    const stored=localStorage.getItem(focusKey);
+    if(stored!=="__all__"&&(!stored||el?.closest?.("[data-gqv5-task]")))localStorage.setItem(focusKey,gid);
     syncSetItem(taskKey(board,gid,task),val);
     if(val&&el&&typeof playCompletionEffect==="function"){
       playCompletionEffect({level:"micro",category:"gamecreate",anchor:el,title:"游戏项目完成",eventId:"gqv5:"+board+":"+gid+":"+task.id+":"+resetScope(board,task)});
@@ -376,17 +386,21 @@
   // First-level entry begins at daily; changing lanes within the game area does not reset it.
   window.TaskRingGameOpsV6.resetForModuleEntry=function(){
     activeScope="core";
+    mobileOverview=false;
     window.TaskRingGameOpsCloud?.setScope?.("core");
     if(currentBoard()!=="daily")localStorage.setItem(BOARD_STORAGE_KEY,"daily");
   };
   function setCurrentBoard(board){
+    mobileOverview=false;
     if(isInterest())board="hub";
     else if(!VIEW_ORDER.includes(board))board="daily";
     localStorage.setItem(scopeKey(BOARD_STORAGE_KEY),board);
     renderGameQuestPanel();
   }
   function setScope(scope){
-    if(!["core","reserve","interest","preview"].includes(scope)||activeScope===scope)return;
+    if(!["core","reserve","interest","preview"].includes(scope))return;
+    const wasOverview=mobileOverview;mobileOverview=false;
+    if(activeScope===scope){if(wasOverview)renderGameQuestPanel();return;}
     activeScope=scope;
     window.TaskRingGameOpsCloud?.setScope?.(scope);
     renderGameQuestPanel();
@@ -394,6 +408,7 @@
   window.TaskRingGameOpsV6.showTask=function(board,game,task,tier,lane){
     if(tier===5)return;
     setScope(tier===4?"preview":tier===3?"interest":tier===2?"reserve":"core");
+    if(board!=="hub"&&mobileGame()&&mobileGame()!==game)setMobileGame(game);
     setCurrentBoard(board);
     if(lane&&board!=="hub"){
       setCurrentLane(board,lane);
@@ -475,6 +490,8 @@
     const lanes=isDaily?DAILY_LANE_ORDER:WEEKLY_LANE_ORDER;
     const descriptions=isDaily?DAILY_LANE_META:WEEKLY_LANE_META;
     const selected=currentLane(board);
+    const selectedGame=entries.some(e=>e.game.id===mobileGame())?mobileGame():"";
+    const picker=`<label class="gqMobilePicker"><span>游戏筛选</span><select data-gq-mobile-game aria-label="选择游戏"><option value="">全部游戏 · 按任务作战</option>${entries.map(e=>`<option value="${esc(e.game.id)}"${e.game.id===selectedGame?" selected":""}>${esc(e.game.name)} · ${e.done}/${e.total}</option>`).join("")}</select></label>`;
     const groups=lanes.map(function(lane){
       const original=descriptions[lane];
       const meta=isReserve()&&isDaily&&lane==="must"?{...original,name:"常规",hint:"A级 日常资源 · 按余力安排，不计入主线必做"}:original;
@@ -496,16 +513,18 @@
       const icon=typeof taskUiIcon==="function"?taskUiIcon(group.meta.symbol):"";
       const focus=mobileFocusForLane(board,group.lane,group.grouped);
       const expandAll=focus==="__all__";
+      const noSelected=selectedGame&&!group.grouped.some(e=>e.game.id===selectedGame);
       return '<section id="gqv6-lane-panel-'+board+'-'+group.lane+'" class="gqWeeklyLane '+group.lane+(isComplete?" allDone":"")+'" role="tabpanel" aria-label="'+group.meta.name+'" data-'+(isDaily?"daily":"weekly")+'-lane="'+group.lane+'"'+(active?'':' hidden')+'>'+
         '<header class="gqWeeklyLaneHeader"><span class="gqWeeklyLaneIcon" aria-hidden="true">'+icon+'</span>'+
         '<div class="gqWeeklyLaneHeading"><h3>【'+group.meta.name+'】</h3><p>'+group.meta.hint+'</p></div>'+
         '<span class="gqWeeklyLaneCount" aria-label="'+group.meta.name+'已完成'+group.done+'项，总共'+group.total+'项">'+group.done+'/'+group.total+'</span></header>'+
 
+        (noSelected?'<p class="gqMobileNoGame">该游戏在此分类暂无任务，切换分类或选择全部游戏。</p>':'')+
         '<div class="gameQuestGrid gqV6Grid gqWeeklyGrid">'+
-        (group.grouped.length?group.grouped.slice().sort((a,b)=>tierRank(a.game)-tierRank(b.game)||(PLAY?.get(a.game).sortOrder??0)-(PLAY?.get(b.game).sortOrder??0)).map(function(e,i,arr){const t=tierOf(e.game),prev=i?tierOf(arr[i-1].game):-1;const head=(i===0||t!==prev)?'<header class="gqV6TierDivider tier-'+(t??0)+'"><strong>'+(t?tierCode(t)+'级｜'+tierLabel(t):'尚未分级')+'</strong><span>'+(t===2?(pendingCore().total?'建议先做 S 级，A 级仍可随时勾选':'可按余力安排，也可随时勾选'):t===1?'核心任务优先':t===3?'仅限时活动':'登录同步策略后显示分级')+'</span>'+(i===0?'<button type="button" class="gqV6TierExpand" data-gqv6-expand-all="1" data-board="'+board+'" data-lane="'+group.lane+'" aria-pressed="'+expandAll+'">'+(expandAll?'收起其他':'全部展开')+'</button>':'')+'</header>':'';return head+gameCard(board,e,group.lane,expandAll||focus===e.game.id,expandAll)}).join(""):'<p class="gqWeeklyEmpty">本组暂无任务。</p>')+'</div>'+
+        (group.grouped.length?group.grouped.slice().sort((a,b)=>tierRank(a.game)-tierRank(b.game)||(PLAY?.get(a.game).sortOrder??0)-(PLAY?.get(b.game).sortOrder??0)).map(function(e,i,arr){const t=tierOf(e.game),prev=i?tierOf(arr[i-1].game):-1;const head=(i===0||t!==prev)?'<header class="gqV6TierDivider tier-'+(t??0)+'"><strong>'+(t?tierCode(t)+'级｜'+tierLabel(t):'尚未分级')+'</strong><span>'+(t===2?(pendingCore().total?'建议先做 S 级，A 级仍可随时勾选':'可按余力安排，也可随时勾选'):t===1?'核心任务优先':t===3?'仅限时活动':'登录同步策略后显示分级')+'</span>'+(i===0?'<button type="button" class="gqV6TierExpand" data-gqv6-expand-all="1" data-board="'+board+'" data-lane="'+group.lane+'" aria-pressed="'+expandAll+'">'+(expandAll?'收起其他':'全部展开')+'</button>':'')+'</header>':'';return head+gameCard(board,e,group.lane,expandAll||focus===e.game.id,expandAll).replace('<article ','<article data-mobile-filter-match="'+(!selectedGame||selectedGame===e.game.id)+'" ')}).join(""):'<p class="gqWeeklyEmpty">本组暂无任务。</p>')+'</div>'+
         '</section>';
     }).join("");
-    return upcomingRoutineHtml(board,entries)+'<div class="gqWeeklyFlow gqTaskFlow '+(isDaily?"gqDailyFlow":"gqWeeklyFlowBoard")+'">'+tabs+panels+'</div>';
+    return upcomingRoutineHtml(board,entries)+'<div class="gqWeeklyFlow gqTaskFlow '+(isDaily?"gqDailyFlow":"gqWeeklyFlowBoard")+'"'+(selectedGame?' data-mobile-filtered="true"':'')+'><div class="gqMobileFlowNav">'+tabs+picker+'</div>'+panels+'</div>';
   }
   function boardTabs(active){
     return '<nav class="gqV6BoardTabs" aria-label="游戏作战区板块">'+(isInterest()?["hub"]:VIEW_ORDER).map(function(view){
@@ -544,6 +563,16 @@
     nav.querySelector("[data-gq-scope-hint]").textContent=isPreview()?"追踪测试、公测与预约活动 · 不管理日常周常":isInterest()?"仅限时活动 · 不管理日常及周常":isReserve()?"自由安排 · 不计入主线必做，随时可完成或撤销":s.hint;
     button.classList.toggle("ready",s.clear);button.classList.toggle("urgent",Boolean(s.due));
   };
+
+  // Mobile overview reads the existing counters; never changes completion state.
+  function mobileSummaryHtml(){
+    const core=boardStats("daily"),reserve=reserveStats("daily");
+    const rows=entriesFor("daily").filter(e=>e.total>0).sort((a,b)=>tierRank(a.game)-tierRank(b.game));
+    const stat=(title,done,total,tier)=>`<div class="gqMobileStat tier-${tier}"><small>${title}</small><b>${total?Math.round(done/total*100):0}%</b><progress value="${done}" max="${total||1}"></progress><span>${done}/${total} 项</span></div>`;
+    const live=window.TaskRingGameOpsCloud?.summary?.("core",false),extra=window.TaskRingGameOpsCloud?.summary?.("reserve",false);
+    const due=live?.ready&&extra?.ready?String((live.due||0)+(extra.due||0))+" 项 7 天内截止":"限时情报待同步";
+    return '<section class="gqMobileOverview"><div class="gqMobileSummaryGrid">'+stat("S级 · 必做",core.done,core.total,1)+stat("A级 · 常规",reserve.regularDone,reserve.regularTotal,2)+'</div><h3>今日作战 · 按游戏进入</h3>'+rows.map(e=>`<button type="button" class="gqMobileJump tier-${tierOf(e.game)||0}" data-gq-mobile-jump="${esc(e.game.id)}" data-scope="${tierOf(e.game)===2?"reserve":"core"}"><span>${tierCode(tierOf(e.game))||"–"}</span><strong>${esc(e.game.name)}</strong><b>${e.done}/${e.total}</b><i aria-hidden="true">›</i></button>`).join("")+'<button type="button" class="gqMobileJump" data-gq-mobile-live><span>◷</span><strong>限时情报 · '+esc(due)+'</strong><i aria-hidden="true">›</i></button></section>';
+  }
   function cycleVersionHub(){
     return '<section id="gameOpsCloud" class="gameOpsCloud">'+(window.TaskRingGameOpsCloud?window.TaskRingGameOpsCloud.html():'正在加载任务…')+'</section>';
   }
@@ -568,6 +597,8 @@
     const focusData=previousFocus?focusKeys.filter(key=>key in previousFocus.dataset).map(key=>[key,previousFocus.dataset[key]]):[];
     const focusTag=previousFocus?.tagName;
     const readingY=document.body.dataset.appView==="game"?window.scrollY:null;
+    const previousReading=panel.querySelector(".gameQuestV6")?.dataset.mobileReading;
+    if(isNarrow()&&readingY!==null&&previousReading)mobileReading.set(previousReading,readingY);
     const board=currentBoard(),isHub=board==="hub",stats=isHub?{done:0,total:0,pct:0}:isReserve()?reserveStats(board):boardStats(board),meta=BOARD_META[board]||BOARD_META.daily,entries=isHub?[]:viewEntriesFor(board);
     const active=readActiveTimer(),gqActive=active&&active.kind==="gamequest";
     const reserveRegularMeter=isReserve()&&!isHub?'<div class="gqMeterItem isRegular" title="A级 '+meta.label+'常规完成度（'+(board==="weekly"?'含速攻、中速、等待；':'')+'不含可选）"><span class="gameQuestMiniRing" style="--p:'+stats.regularPct+'%"><i>'+stats.regularPct+'%</i></span><span class="gqMeterCopy"><small>常规完成度</small><b>'+stats.regularDone+'/'+stats.regularTotal+'</b></span></div>':"";
@@ -584,7 +615,8 @@
     const extras=isInterest()?(PLAY?.allGames()||[]).filter(g=>g.tier===(isPreview()?4:3)).map(g=>({...g,name:g.gameName||g.name})):(PLAY?.untrackedGames(effectiveConfig()?.games||[])||[]).filter(g=>g.tier===(isReserve()?2:1));
     const untracked=extras.length?'<aside class="gqV6Untracked"><strong>游戏清单 · 无常规任务</strong><span>'+extras.map(g=>'<span class="gqV6UntrackedTag">'+tierCode(g.tier)+'级 '+esc(g.name)+(g.storyFocus?' · 剧情重点':'')+'</span>').join('')+'</span></aside>':'';
     const body=isHub?'<div class="gqV6BoardIntro hub"><div><span>'+(isPreview()?"PRE-RELEASE":"LIVE OPS")+'</span><b>'+(isPreview()?"新游情报 · 预约 / 测试":"限时・周期")+'</b><em>'+(isPreview()?"公测前参与窗口 · 无日常周常":"当前任务与领取窗口")+'</em></div><strong>JST</strong></div>'+cycleVersionHub():'<div class="gqV6BoardIntro '+(isReserve()?'reserve-'+board:board)+'"><div><span>'+meta.short+'</span><b>'+meta.label+'</b><em>'+ (isReserve()?'余力任务 · 不影响主线完成度':meta.sub)+'</em></div>'+boardAction+'</div>'+flowBoard(board,entries) ;
-    panel.innerHTML='<div class="gameQuestShell gameQuestV6'+(isHub?' gameOpsHub':'')+(isReserve()?' gqReserveScope':'')+'">'+top+scopeNavigation()+boardTabs(board)+(isReserve()||isInterest()?'':gateNote)+body+untracked+'</div>';
+    const readingKey=[activeScope,mobileOverview?"overview":board,isHub?"":currentLane(board),mobileGame()].join(":");
+    panel.innerHTML='<div class="gameQuestShell gameQuestV6'+(isHub?' gameOpsHub':'')+(isReserve()?' gqReserveScope':'')+'" data-mobile-reading="'+esc(readingKey)+'" data-mobile-overview="'+mobileOverview+'">'+top.replace('</strong><em>TaskRing','</strong><button type="button" class="gqMobileOverviewToggle" data-gq-mobile-overview aria-pressed="'+mobileOverview+'">'+taskUiIcon("layout-dashboard")+(mobileOverview?"返回任务":"作战总览")+'</button><em>TaskRing')+scopeNavigation()+boardTabs(board)+(mobileOverview?mobileSummaryHtml():"")+(isReserve()||isInterest()?'':gateNote)+body+untracked+'</div>';
     window.TaskRingGameOpsCloud?.restoreFilterScroll?.();
     if(policyWasOpen){const note=panel.querySelector(".gqV6GateNotice");if(note)note.open=true;}
     const boardStrip=panel.querySelector(".gqV6BoardTabs");
@@ -598,7 +630,10 @@
     }
     // Do not turn an internal filter/completion rerender into a module-level jump.
     // Real first-level module navigation still explicitly scrolls to its header.
-    if(readingY!==null&&window.scrollY!==readingY)window.scrollTo({top:readingY,behavior:"instant"});
+    if(readingY!==null){
+      const nextY=isNarrow()&&previousReading!==readingKey?(mobileReading.get(readingKey)??0):readingY;
+      if(window.scrollY!==nextY)window.scrollTo({top:nextY,behavior:"instant"});
+    }
   };
 
   function setCard(board,gid,val,el,lane=""){
@@ -732,7 +767,21 @@
   // draft title so "＋任务" survives the rerender until the user renames it.
   function newTask(board){return {id:"",title:"新任务",url:"",...(board==="weekly"?{weekly_lane:"steady"}:{daily_lane:"must"})}}
 
+  document.addEventListener("change",function(e){
+    const picker=e.target.closest?.("[data-gq-mobile-game]");
+    if(!picker)return;
+    setMobileGame(picker.value);renderGameQuestPanel();
+    document.querySelector("[data-gq-mobile-game]")?.focus({preventScroll:true});
+  });
   document.addEventListener("click",function(e){
+    const mobile=e.target.closest?.("[data-gq-mobile-overview],[data-gq-mobile-jump],[data-gq-mobile-live]");
+    if(mobile){
+      e.preventDefault();e.stopImmediatePropagation();
+      if(mobile.hasAttribute("data-gq-mobile-overview")){mobileOverview=!mobileOverview;renderGameQuestPanel();return;}
+      if(mobile.hasAttribute("data-gq-mobile-live")){setScope("core");setCurrentBoard("hub");return;}
+      setScope(mobile.dataset.scope);setMobileGame(mobile.dataset.gqMobileJump);setCurrentBoard("daily");
+      return;
+    }
     const refresh=e.target.closest&&e.target.closest("[data-gqv5-refresh]");
     if(refresh){e.preventDefault();e.stopImmediatePropagation();Promise.resolve(null);return}
     const scope=e.target.closest&&e.target.closest("[data-gqv6-scope]");
