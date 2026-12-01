@@ -19,7 +19,7 @@
   const mobileGameKey=()=>"taskring_gamequest_mobile_game_v2_"+activeScope;
   const mobileGame=()=>localStorage.getItem(mobileGameKey())||"";
   const setMobileGame=gid=>localStorage.setItem(mobileGameKey(),gid);
-  const isNarrow=()=>window.matchMedia("(max-width: 700px)").matches;
+  const isNarrow=()=>window.matchMedia?.("(max-width: 700px)")?.matches===true;
   const scopeScroll={core:{board:0,lanes:{}},reserve:{board:0,lanes:{}},interest:{board:0,lanes:{}},preview:{board:0,lanes:{}}};
   const isReserve=()=>activeScope==="reserve";
   const isPreview=()=>activeScope==="preview";
