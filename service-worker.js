@@ -1,4 +1,4 @@
-const CACHE_NAME = "taskring-shell-20261202-game-mobile-preview2";
+const CACHE_NAME = "taskring-shell-20261202-game-mobile-preview3";
 const APP_SHELL = [
   "./",
   "./index.html",
