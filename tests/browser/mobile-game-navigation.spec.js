@@ -8,6 +8,8 @@ test('mobile game navigation keeps filters, bottom rail and scope accounting',as
   await expect(picker).toBeVisible();
   await picker.selectOption('zzz');
   await expect(page.locator('.gqV6GameCard[data-mobile-filter-match="false"]:visible')).toHaveCount(0);
+  const hit=await page.locator('[data-gqv6-board="weekly"]').evaluate(el=>{const r=el.getBoundingClientRect();return el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))});
+  expect(hit).toBe(true);
   await page.locator('[data-gqv6-board="weekly"]').click();
   await expect(picker).toHaveValue('zzz');
   await page.locator('[data-gqv6-board="daily"]').click();

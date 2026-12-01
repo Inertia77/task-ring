@@ -339,7 +339,7 @@
   body.nx[data-app-view="game"] #viewDock>[data-view-target="overview"]{grid-column:1}
   body.nx[data-app-view="game"] #viewDock>[data-view-target="more"]{grid-column:5}
   body.nx[data-app-view="game"] #gameQuestPanel .gqV6BoardTabs{
-    position:fixed;z-index:81;inset:auto calc(20% + 4px) max(5px,env(safe-area-inset-bottom)) calc(20% + 4px);
+    position:fixed;z-index:201;inset:auto calc(20% + 4px) max(5px,env(safe-area-inset-bottom)) calc(20% + 4px);
     width:auto;max-width:none;min-width:0;height:54px;padding:0;gap:3px;
     border:0;background:transparent;border-radius:0;box-shadow:none;overflow:visible;
     grid-template-columns:repeat(3,minmax(0,1fr));
@@ -391,6 +391,24 @@
   body.nx #gameQuestPanel [data-mobile-filtered] .gqV6MobileGameToggle{display:none!important}
   body.nx #gameQuestPanel [data-mobile-filtered] [data-mobile-filter-match="true"] :is(.gameQuestCardBody,.gameQuestProgressRail){display:revert}
   body.nx #gameQuestPanel .gqMobileNoGame{display:block;padding:12px;color:var(--color-muted);font-size:12px}
-  body.nx #gameOpsCloud .opsFilters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;overflow:visible}
-  body.nx #gameOpsCloud .opsFilters button{min-width:0;min-height:44px;white-space:normal;overflow-wrap:anywhere}
+}
+
+@media(max-width:700px){
+  /* Global dock has z-index 200; contextual controls must receive touch events. */
+  body.nx #gameQuestPanel .gqMobileOverviewToggle,
+  body.nx #gameQuestPanel .gqMobileOverview,
+  body.nx #gameQuestPanel .gqV6UpcomingRoutines{grid-column:1/-1;min-width:0}
+  body.nx #gameQuestPanel .gqMobileOverviewToggle{position:static}
+  body.nx #gameQuestPanel [data-mobile-overview="true"]{grid-template-columns:minmax(0,1fr)}
+  body.nx #gameQuestPanel .gqMobileFlowNav{min-width:0}
+  body.nx #gameQuestPanel .gqMobilePicker{padding:0;grid-template-columns:minmax(0,1fr)}
+  body.nx #gameQuestPanel .gqMobilePicker>span{display:none}
+  body.nx #gameQuestPanel .gqMobilePicker select{font-size:12px}
+  body.nx #gameQuestPanel .gqMobileOverviewToggle{min-height:44px}
+}
+
+@media(max-width:700px){
+  body.nx #gameQuestPanel .gameQuestTopTitle{position:relative;padding-right:84px}
+  body.nx #gameQuestPanel .gameQuestTopTitle .gqMobileOverviewToggle{position:absolute;right:0;top:0;width:auto;min-height:44px;padding:4px 7px;font-size:11px;gap:3px;white-space:nowrap}
+  body.nx #gameQuestPanel .gameQuestTopTitle .gqMobileOverviewToggle svg{width:14px;height:14px}
 }
