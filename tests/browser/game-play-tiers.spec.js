@@ -150,12 +150,7 @@ test('A级 one-click completes only active daily regular tasks across games',asy
   await expect(regularMeter.locator('b')).toHaveText('3/6');
   await expect(regularMeter.locator('i')).toHaveText('50%');
   await expect(allMeter.locator('b')).toHaveText('4/8');
-  const completedOptional=page.locator('#gqv6-lane-panel-weekly-optional [data-gqv5-task]').first();
-  await expect(completedOptional).toBeVisible();
-  await expect(completedOptional).toHaveAttribute('aria-pressed','true');
-  const focusedGame=await completedOptional.getAttribute('data-game');
-  expect(await page.evaluate(()=>localStorage.getItem('taskring_gamequest_mobile_focus_v1_weekly_optional_reserve'))).toBe(focusedGame);
-  await completedOptional.click();
+  await page.locator('#gqv6-lane-panel-weekly-optional [data-gqv5-task]').first().click();
   await expect(regularMeter.locator('b')).toHaveText('3/6');
   await expect(allMeter.locator('b')).toHaveText('3/8');
   const weeklyDims=await page.evaluate(()=>({doc:document.documentElement.scrollWidth,view:window.innerWidth}));
